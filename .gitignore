@@ -24,3 +24,11 @@ override.tf.json
 # macOS finder metadata
 .DS_Store
 **/.DS_Store
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage

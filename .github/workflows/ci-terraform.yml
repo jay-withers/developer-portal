@@ -8,14 +8,11 @@ permissions:
   contents: read
 
 jobs:
-  # Credential-free (mocked provider), so no plan job.
+  # No plan job: a plan needs Port's credentials, which can also change the portal.
   terraform:
     permissions:
       contents: read
       pull-requests: read
-    # TODO: re-pin to the released tag's SHA once workflows releases the
-    # validate-only terraform.yml.
-    uses: jay-withers/workflows/.github/workflows/terraform.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
+    uses: jay-withers/workflows/.github/workflows/terraform.yml@20a06d9bde279178ab2fbfeb0e4605c61357d385 # v1.53.0
     with:
-      directories: '["terraform", "terraform/examples/basic"]'
       test-directories: '["terraform"]'

@@ -1,0 +1,55 @@
+"""Copy every public repository into Port.
+
+uv run python -m catalogue [--dry-run]
+"""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+
+from catalogue import entities, github, port
+
+BLUEPRINT = "estate_repository"
+ESTATE = Path(__file__).parents[2] / "estate.toml"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Copy every public repository into Port.")
+    parser.add_argument("--dry-run", action="store_true", help="print the entities, send nothing")
+    args = parser.parse_args(argv)
+
+    names = ("PORT_CLIENT_ID", "PORT_CLIENT_SECRET")
+    if not args.dry_run and (missing := [n for n in names if not os.environ.get(n)]):
+        print(f"Not set: {', '.join(missing)}", file=sys.stderr)
+        return 1
+
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "jay-withers")
+    estate = entities.Estate.read(ESTATE)
+    repos = github.repositories(owner)
+    with tempfile.TemporaryDirectory() as folder:
+        with ThreadPoolExecutor(8) as pool:
+            paths = pool.map(lambda r: github.clone(r.url, Path(folder) / r.name), repos)
+            clones = {r.name: path for r, path in zip(repos, paths, strict=True)}
+        built = entities.build(owner, repos, clones, estate, datetime.now(UTC))
+
+    if args.dry_run:
+        print(json.dumps(built, indent=2))
+    else:
+        client = port.Client(*(os.environ[n] for n in names))
+        client.upsert(BLUEPRINT, built)
+        removed = client.remove_others(BLUEPRINT, {r.name for r in repos})
+        print(f"Synced {len(built)} repositories. Removed: {', '.join(removed) or 'none'}")
+
+    if unknown := entities.unknown_names(estate, repos):
+        print(f"No such repository, fix {ESTATE.name}: {', '.join(unknown)}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

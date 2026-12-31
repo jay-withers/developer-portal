@@ -1,0 +1,24 @@
+# What GitHub can't tell the sync. Pins of workflows, appkit, dev-containers and
+# renovate are found in each clone, so don't list those. github-repos manages
+# every repository, so it isn't listed either.
+
+[live]
+career = "https://career.jaywithers.uk"
+finances = "https://finances.jaywithers.uk"
+gcp-observability = "https://observability-gcp.jaywithers.uk"
+health = "https://health.jaywithers.uk"
+market-agent = "https://marketagent.jaywithers.uk"
+observability = "https://observability.jaywithers.uk"
+
+[depends_on]
+azure-container-apps = ["azure-landingzone"]
+career = ["azure-container-apps", "cloudflare"]
+finances = ["cloudflare", "gcp-landingzone"]
+gcp-observability = ["cloudflare", "gcp-landingzone"]
+github-repos = ["azure-landingzone"]
+health = ["azure-container-apps", "cloudflare", "gcp-landingzone"]
+market-agent = ["azure-container-apps", "cloudflare"]
+observability = ["azure-container-apps", "cloudflare"]
+repo-agent = ["aws-landingzone"]
+security-testing = ["azure-container-apps"]
+terraform-root-aks = ["azure-landingzone"]

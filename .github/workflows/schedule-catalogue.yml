@@ -1,0 +1,67 @@
+name: schedule-catalogue
+
+# Copies every public repository into Port each morning. Run it by hand to
+# refresh sooner. A failure opens a `sync-failed` issue, closed by the next success.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Main only, and the one place with Port's credentials.
+    environment: apply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: python
+      # Plain Python, nothing installed: no third-party code runs beside the credentials.
+      - name: Sync
+        env:
+          PYTHONPATH: sync/src
+          GH_TOKEN: ${{ github.token }}
+          PORT_CLIENT_ID: ${{ secrets.PORT_CLIENT_ID }}
+          PORT_CLIENT_SECRET: ${{ secrets.PORT_CLIENT_SECRET }}
+        run: python -m catalogue
+
+  # Apart from the sync, so the job with Port's credentials can't write to GitHub.
+  report:
+    needs: sync
+    if: always() && needs.sync.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or close the sync-failed issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.sync.result }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open="$(gh issue list --label sync-failed --state open --json number --jq '.[0].number // empty')"
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Recovered: $RUN_URL"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body "Failed again: $RUN_URL"
+          else
+            gh label create sync-failed --color B60205 \
+              --description "The catalogue sync failed. Closed by the next success." 2>/dev/null || true
+            gh issue create --title "Catalogue sync to Port failed" --label sync-failed \
+              --body "@$OWNER the portal is showing old information. Run: $RUN_URL"
+          fi
