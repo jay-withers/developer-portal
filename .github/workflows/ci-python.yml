@@ -1,0 +1,20 @@
+name: ci-python
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: jay-withers/workflows/.github/workflows/python.yml@20a06d9bde279178ab2fbfeb0e4605c61357d385 # v1.53.0
+    with:
+      working-directory: sync
+      extras: dev
+      coverage: catalogue
+      coverage-min: "90"
+      diff-coverage: "90"
+      typecheck: mypy
+      lint: true

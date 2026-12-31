@@ -1,35 +1,41 @@
 TF_DIR := terraform
-EXAMPLE_DIR := $(TF_DIR)/examples/basic
-ENV ?= dev
+SYNC := uv run --directory sync --extra dev
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint init fmt validate plan test
+.PHONY: help install lint fmt validate test test-sync test-terraform typecheck catalogue
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-install: ## Install mise tools and pre-commit hooks (run once after cloning)
+install: ## Install mise tools, pre-commit hooks and Python dependencies (run once after cloning)
 	mise install
 	pre-commit install
 	pre-commit install --hook-type commit-msg
+	uv sync --directory sync --extra dev
 
 lint: ## Run all pre-commit hooks against every file
 	pre-commit run --all-files
 
-init: ## terraform init
-	terraform -chdir=$(TF_DIR) init
-
 fmt: ## terraform fmt -recursive
 	terraform -chdir=$(TF_DIR) fmt -recursive
 
-validate: init ## terraform init + validate
+validate: ## terraform init (no backend) + validate
+	terraform -chdir=$(TF_DIR) init -backend=false -input=false
 	terraform -chdir=$(TF_DIR) validate
 
-plan: ## terraform init + plan against the basic example (set ENV=dev|stg|prd, default dev)
-	terraform -chdir=$(EXAMPLE_DIR) init
-	terraform -chdir=$(EXAMPLE_DIR) plan -var-file=../../environments/$(ENV).tfvars
+test: test-sync test-terraform ## Run both test suites (no credentials, no network)
 
-test: init ## terraform test (mocked azurerm provider — no Azure auth)
+test-sync: ## The sync's tests
+	$(SYNC) pytest
+
+test-terraform: ## terraform test (mocked provider)
+	terraform -chdir=$(TF_DIR) init -backend=false -input=false
 	terraform -chdir=$(TF_DIR) test
+
+typecheck: ## Type-check the sync with mypy
+	$(SYNC) mypy
+
+catalogue: ## Print what the sync would send to Port, without sending it (needs gh auth login)
+	@$(SYNC) python -m catalogue --dry-run

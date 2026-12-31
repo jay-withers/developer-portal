@@ -1,16 +1,8 @@
 name: cd-terraform
 
 # Applies dev on merge, unless the plan deletes or replaces anything: that opens a
-# `terraform-pending` issue and waits for a run by hand.
-#
-# Dormant until `terraform/backends/dev.hcl` exists. To switch it on:
-#   1. github-repos: add the repo to `state_consumers` (with
-#      `deploy_resource_groups` and `create_resource_groups = true`) and apply.
-#   2. Make `terraform/` a root module and add `terraform/backends/dev.hcl`.
-#   3. Merge.
-#
-# The identity can only assign roles inside its own resource group(s); grant
-# RBAC to explicit object IDs, never "whoever applies", or every run moves it.
+# `terraform-pending` issue and waits for a run by hand. `secrets: inherit` passes
+# Port's credentials, which only the main-only `apply` environment has.
 on:
   push:
     branches: [main]
@@ -24,33 +16,15 @@ permissions:
   contents: read
 
 jobs:
-  ready:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ready: ${{ steps.check.outputs.ready }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          sparse-checkout: terraform/backends
-      - id: check
-        run: |
-          if [ -f terraform/backends/dev.hcl ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No terraform/backends/dev.hcl yet, so there is nothing to deploy. See the comment at the top of cd-terraform.yml."
-          fi
-
   apply:
-    needs: ready
-    if: needs.ready.outputs.ready == 'true'
     permissions:
       id-token: write
       contents: read
       issues: write # the terraform-pending and deploy-failed issues
-    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
+    uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@20a06d9bde279178ab2fbfeb0e4605c61357d385 # v1.53.0
+    secrets: inherit
     with:
       environment: dev
+      github-environment: apply
       apply: ${{ github.event_name == 'workflow_dispatch' }}
       apply-on-merge: true

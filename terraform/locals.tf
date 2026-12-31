@@ -1,11 +1,24 @@
-# locals.tf — module local values.
-
 locals {
-  default_tags = {
-    environment = var.environment
-    managed-by  = "terraform"
+  # The keys must match CLOUDS in sync/src/catalogue/entities.py.
+  cloud_colors = {
+    "Azure"        = "blue"
+    "Google Cloud" = "green"
+    "AWS"          = "orange"
+    "Cloudflare"   = "yellow"
   }
 
-  # Applied to every resource in main.tf; var.tags takes precedence on conflicts.
-  tags = merge(local.default_tags, var.tags)
+  # The issue labels jay-withers/workflows opens. Must match WAITING_LABELS in
+  # sync/src/catalogue/github.py.
+  waiting_colors = {
+    "terraform-pending" = "yellow"
+    "deploy-pending"    = "yellow"
+    "drift"             = "yellow"
+    "deploy-failed"     = "red"
+    "build-failed"      = "red"
+  }
+
+  table_columns = [
+    "$title", "description", "cloud", "waiting", "open_prs", "live_url",
+    "docs_url", "github_url", "release", "last_synced",
+  ]
 }
