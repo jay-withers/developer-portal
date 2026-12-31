@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from catalogue import entities
+from catalogue import entities, standard
 from catalogue.github import Repository
 
 NOW = datetime(2026, 12, 31, 6, 0, tzinfo=UTC)
@@ -102,7 +102,8 @@ def test_an_entity_carries_everything_the_blueprint_has(tmp_path: Path) -> None:
     }
     repos = [repo(**waiting), repo("base"), repo("dev-containers")]
     clones = {"app": tmp_path, "base": tmp_path / "none", "dev-containers": tmp_path / "none"}
-    assert entities.build("o", repos, clones, estate, NOW)[0] == {
+    checked = {"app": standard.Result(["files", "tf-lock"], ["no lock"])}
+    assert entities.build("o", repos, clones, estate, checked, NOW)[0] == {
         "identifier": "app",
         "title": "app",
         "properties": {
@@ -118,6 +119,9 @@ def test_an_entity_carries_everything_the_blueprint_has(tmp_path: Path) -> None:
             "topics": ["gcp", "python"],
             "waiting": ["deploy-failed"],
             "waiting_urls": ["https://github.com/o/app/issues/7"],
+            "standard_checked": True,
+            "standard_failing": "[files] [tf-lock]",
+            "standard_findings": ["no lock"],
         },
         "relations": {"depends_on": ["base", "dev-containers"]},
     }
@@ -127,7 +131,7 @@ def test_a_repository_never_depends_on_itself_or_one_that_is_gone(tmp_path: Path
     write(tmp_path, "Dockerfile", "FROM ghcr.io/o/dev-containers/python-app")
     estate = entities.Estate(live={}, depends_on={"dev-containers": ["deleted"]})
     (entity,) = entities.build(
-        "o", [repo("dev-containers")], {"dev-containers": tmp_path}, estate, NOW
+        "o", [repo("dev-containers")], {"dev-containers": tmp_path}, estate, {}, NOW
     )
     assert entity["relations"] == {"depends_on": []}
 
@@ -141,3 +145,16 @@ def test_the_hand_kept_file_is_read(tmp_path: Path) -> None:
     write(tmp_path, "estate.toml", '[live]\napp = "https://x"\n[depends_on]\napp = ["base"]\n')
     estate = entities.Estate.read(tmp_path / "estate.toml")
     assert estate == entities.Estate(live={"app": "https://x"}, depends_on={"app": ["base"]})
+
+
+def test_a_repository_that_meets_the_standard_is_not_one_that_was_never_checked(
+    tmp_path: Path,
+) -> None:
+    repos, estate = [repo("good"), repo("skipped")], entities.Estate(live={}, depends_on={})
+    clones = {"good": tmp_path, "skipped": tmp_path}
+    good, skipped = entities.build(
+        "o", repos, clones, estate, {"good": standard.Result([], [])}, NOW
+    )
+    assert good["properties"]["standard_checked"] is True
+    assert skipped["properties"]["standard_checked"] is False
+    assert good["properties"]["standard_failing"] == "none"

@@ -10,6 +10,7 @@ run "the_table_shows_only_real_properties" {
         keys(port_blueprint.repository.properties.string_props),
         keys(port_blueprint.repository.properties.number_props),
         keys(port_blueprint.repository.properties.array_props),
+        keys(port_blueprint.repository.properties.boolean_props),
       ), column)
     ])
     error_message = "A column in table_columns isn't a property of the blueprint."
@@ -31,5 +32,26 @@ run "one_catalogue_page" {
   assert {
     condition     = port_blueprint.repository.create_catalog_page == false
     error_message = "Port would add a second page beside port_page.repositories."
+  }
+}
+
+run "each_rule_of_the_standard_is_checked_by_its_own_name" {
+  command = plan
+
+  assert {
+    condition = {
+      for rule in port_scorecard.standard.rules :
+      rule.identifier => jsondecode(rule.query.conditions[0]).value
+    } == { for id in keys(local.standard_rules) : id => "[${id}]" }
+    error_message = "Every rule should look for its own name, in brackets, among the failing ones."
+  }
+}
+
+run "a_repository_that_was_not_checked_gets_no_scorecard" {
+  command = plan
+
+  assert {
+    condition     = jsondecode(port_scorecard.standard.filter.conditions[0]) == { property = "standard_checked", operator = "=", value = true }
+    error_message = "Without the filter, a skipped repository would pass every rule."
   }
 }

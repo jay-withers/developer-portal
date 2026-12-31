@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from catalogue.github import Repository
+from catalogue.standard import Result
 
 CLOUDS = {"azure": "Azure", "gcp": "Google Cloud", "aws": "AWS", "cloudflare": "Cloudflare"}
 
@@ -61,17 +62,24 @@ def docs_url(repo: Repository, clone: Path) -> str | None:
     return None
 
 
+def _bracketed(rules: list[str]) -> str:
+    """Port's scorecards can search text but not a list, so mark where each name ends."""
+    return " ".join(f"[{rule}]" for rule in rules) or "none"
+
+
 def build(
     owner: str,
     repos: list[Repository],
     clones: Mapping[str, Path],
     estate: Estate,
+    checked: Mapping[str, Result],
     now: datetime,
 ) -> list[dict[str, Any]]:
     names = {repo.name for repo in repos}
     entities = []
     for repo in repos:
         clone = clones[repo.name]
+        standard = checked.get(repo.name)
         needs = pins(owner, clone) | set(estate.depends_on.get(repo.name, []))
         entities.append(
             {
@@ -90,6 +98,9 @@ def build(
                     "topics": repo.topics,
                     "waiting": repo.waiting,
                     "waiting_urls": repo.waiting_urls,
+                    "standard_checked": standard is not None,
+                    "standard_failing": _bracketed(standard.failing) if standard else None,
+                    "standard_findings": standard.findings if standard else [],
                 },
                 "relations": {"depends_on": sorted(needs & names - {repo.name})},
             }

@@ -17,8 +17,11 @@ locals {
     "build-failed"      = "red"
   }
 
+  # Rule name in factory's standard check => title. The sync reads the same file.
+  standard_rules = jsondecode(file("${path.module}/standard-rules.json"))
+
   table_columns = [
-    "$title", "description", "cloud", "waiting", "open_prs", "live_url",
+    "$title", "description", "cloud", "waiting", "standard_findings", "open_prs", "live_url",
     "docs_url", "github_url", "release", "last_synced",
   ]
 }
