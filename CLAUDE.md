@@ -18,7 +18,7 @@ built yet, is in jay-withers/factory, under its plans.
 - **The sync has no runtime dependencies**, so no third-party code runs beside Port's
   credentials. `schedule-catalogue` runs it with plain Python for the same reason.
 - **The scorecard's rules are `terraform/standard-rules.json`**, read by Terraform and the
-  sync. Each key is a rule name in factory's `scripts/standard-check.py`, up to any colon.
+  sync. Each key is a rule name in factory's standard check script, up to any colon.
   A finding under a name not listed would show as a pass, so the sync fails and names it.
 - **A failed standard check is not a pass.** The sync then marks every repository as not
   checked, which takes away its scorecard, and fails after updating the rest.
