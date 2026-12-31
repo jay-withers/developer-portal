@@ -50,5 +50,5 @@ them again.
 
 - Port's own GitHub app for the catalogue: it asks for write access to Actions and pull
   requests. The sync needs only public reads.
-- `make init` and `make plan`: a local plan needs Port's credentials, which can change
+- Make targets for a local init and plan: a plan needs Port's credentials, which can change
   everything in the portal, on a laptop. Revisit if Port offers a read-only pair.
