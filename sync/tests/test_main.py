@@ -71,3 +71,15 @@ def test_a_stale_name_fails_the_run_after_the_catalogue_is_updated(
     assert main.main([]) == 1
     assert FakePort.calls[-1] == ("remove", {"app"})
     assert "gone" in capsys.readouterr().err
+
+
+def test_old_entries_go_even_when_port_refuses_a_new_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(self: FakePort, blueprint: str, entities: list[dict[str, Any]]) -> None:
+        raise port.PortError("app: bad url")
+
+    monkeypatch.setattr(FakePort, "upsert", refuse)
+    assert main.main([]) == 1
+    assert FakePort.calls[-1] == ("remove", {"app"})
+    assert "app: bad url" in capsys.readouterr().err

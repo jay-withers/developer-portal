@@ -12,6 +12,7 @@ locals {
   waiting_colors = {
     "terraform-pending" = "yellow"
     "deploy-pending"    = "yellow"
+    "drift"             = "yellow"
     "deploy-failed"     = "red"
     "build-failed"      = "red"
   }

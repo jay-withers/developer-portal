@@ -60,7 +60,7 @@ resource "port_blueprint" "repository" {
       }
       waiting = {
         title       = "Waiting or failing"
-        description = "Open issues for a held or failed deploy, Terraform run or build"
+        description = "Open issues for a held or failed deploy, Terraform run or build, or drift"
         string_items = {
           enum        = keys(local.waiting_colors)
           enum_colors = local.waiting_colors

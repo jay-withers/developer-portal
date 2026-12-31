@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import urllib.error
@@ -83,7 +84,16 @@ def test_nothing_is_removed_when_there_is_nothing_to_keep(monkeypatch: pytest.Mo
     assert len(fake.sent) == 1
 
 
-@pytest.mark.parametrize("first", [refusal(429), refusal(503), urllib.error.URLError("reset")])
+@pytest.mark.parametrize(
+    "first",
+    [
+        refusal(429),
+        refusal(503),
+        urllib.error.URLError("reset"),
+        http.client.RemoteDisconnected("closed"),
+        http.client.IncompleteRead(b""),
+    ],
+)
 def test_a_passing_fault_is_tried_again(monkeypatch: pytest.MonkeyPatch, first: Exception) -> None:
     fake = install(monkeypatch, first, ok())
     port.Client("id", "secret").upsert("bp", [{"identifier": "app"}])
@@ -109,3 +119,18 @@ def test_a_failed_sign_in_never_shows_the_secret(monkeypatch: pytest.MonkeyPatch
     with pytest.raises(port.PortError) as caught:
         port.Client("id", "hunter2")
     assert "hunter2" not in str(caught.value)
+
+
+def test_one_refused_entity_does_not_hold_back_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    errors = [{"identifier": "0", "index": 0, "statusCode": 422, "error": "x", "message": "bad"}]
+    fake = install(monkeypatch, {"ok": False, "entities": [], "errors": errors}, ok())
+    with pytest.raises(port.PortError, match="0: bad"):
+        port.Client("id", "secret").upsert("bp", [{"identifier": str(n)} for n in range(25)])
+    assert len(fake.sent) == 3
+
+
+def test_an_entity_already_gone_counts_as_removed(monkeypatch: pytest.MonkeyPatch) -> None:
+    # What a retry gets when the first delete worked but its answer was lost.
+    fake = install(monkeypatch, ok("app", "old"), refusal(503), refusal(404, "not found"))
+    assert port.Client("id", "secret").remove_others("bp", {"app"}) == ["old"]
+    assert len(fake.sent) == 4

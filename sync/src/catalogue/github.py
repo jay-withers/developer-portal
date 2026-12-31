@@ -2,13 +2,16 @@
 
 import json
 import os
+import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 # The labels jay-withers/workflows puts on the issues it opens.
-WAITING_LABELS = ["terraform-pending", "deploy-pending", "deploy-failed", "build-failed"]
+WAITING_LABELS = ["terraform-pending", "deploy-pending", "deploy-failed", "build-failed", "drift"]
+ATTEMPTS = 3
 
 # Public only: everything read here is sent to Port.
 QUERY = """
@@ -87,23 +90,35 @@ def _repository(node: dict[str, Any]) -> Repository:
     )
 
 
+def _run(args: list[str], timeout: int, **env: str) -> str:
+    attempt = 1
+    while True:
+        try:
+            result = subprocess.run(  # noqa: S603
+                args,
+                env={**_environment(), **env},
+                check=True,
+                text=True,
+                stdout=subprocess.PIPE,
+                timeout=timeout,
+            )
+            return result.stdout
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == ATTEMPTS:
+                raise
+        time.sleep(5 * attempt)
+        attempt += 1
+
+
 def repositories(owner: str) -> list[Repository]:
-    result = subprocess.run(  # noqa: S603
-        ["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}"],  # noqa: S607
-        env=_environment(),
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-        timeout=60,
-    )
-    return parse(json.loads(result.stdout))
+    answer = _run(["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}"], 60)
+    return parse(json.loads(answer))
 
 
 def clone(url: str, path: Path) -> Path:
-    subprocess.run(  # noqa: S603
-        ["git", "clone", "--quiet", "--depth=1", "--", url, str(path)],  # noqa: S607
-        env={**_environment(), "GIT_TERMINAL_PROMPT": "0"},
-        check=True,
-        timeout=120,
+    # A failed clone removes its own folder, but one stopped by the timeout can't.
+    shutil.rmtree(path, ignore_errors=True)
+    _run(
+        ["git", "clone", "--quiet", "--depth=1", "--", url, str(path)], 60, GIT_TERMINAL_PROMPT="0"
     )
     return path

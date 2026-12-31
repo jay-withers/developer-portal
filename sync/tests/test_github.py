@@ -82,7 +82,12 @@ def test_clone_is_shallow_and_sends_no_credentials(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     seen: list[tuple[list[str], dict[str, str]]] = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **kw: seen.append((args, kw["env"])))
+
+    def run(args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        seen.append((args, kw["env"]))
+        return subprocess.CompletedProcess(args, 0, stdout="")
+
+    monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setenv("PORT_CLIENT_SECRET", "hush")
     path = github.clone("https://github.com/o/app", tmp_path / "app")
     ((args, env),) = seen
@@ -90,3 +95,33 @@ def test_clone_is_shallow_and_sends_no_credentials(
     assert "--depth=1" in args
     assert "PORT_CLIENT_SECRET" not in env
     assert env["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_a_passing_fault_is_tried_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    tries: list[list[str]] = []
+
+    def run(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        tries.append(args)
+        if len(tries) < github.ATTEMPTS:
+            raise subprocess.CalledProcessError(128, args)
+        return subprocess.CompletedProcess(args, 0, stdout="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    github.clone("https://github.com/o/app", tmp_path / "app")
+    assert len(tries) == github.ATTEMPTS
+
+
+def test_a_lasting_fault_gives_up(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def run(args: list[str], **_: Any) -> None:
+        raise subprocess.TimeoutExpired(args, 1)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with pytest.raises(subprocess.TimeoutExpired):
+        github.clone("https://github.com/o/app", tmp_path / "app")
+
+
+def test_every_label_the_shared_workflows_open_is_asked_for() -> None:
+    for label in ("terraform-pending", "deploy-pending", "deploy-failed", "build-failed", "drift"):
+        assert f'"{label}"' in github.QUERY

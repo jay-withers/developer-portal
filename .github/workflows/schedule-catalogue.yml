@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Main only, and the one place with Port's credentials.
@@ -28,6 +29,8 @@ jobs:
           install_args: python
       # Plain Python, nothing installed: no third-party code runs beside the credentials.
       - name: Sync
+        # Under the job's limit, so a hang counts as a failure and is reported.
+        timeout-minutes: 10
         env:
           PYTHONPATH: sync/src
           GH_TOKEN: ${{ github.token }}
@@ -38,7 +41,7 @@ jobs:
   # Apart from the sync, so the job with Port's credentials can't write to GitHub.
   report:
     needs: sync
-    if: always() && needs.sync.result != 'cancelled'
+    if: always() && github.ref == 'refs/heads/main' && needs.sync.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

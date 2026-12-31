@@ -37,18 +37,23 @@ def main(argv: list[str] | None = None) -> int:
             clones = {r.name: path for r, path in zip(repos, paths, strict=True)}
         built = entities.build(owner, repos, clones, estate, datetime.now(UTC))
 
+    problems: list[str] = []
     if args.dry_run:
         print(json.dumps(built, indent=2))
     else:
         client = port.Client(*(os.environ[n] for n in names))
-        client.upsert(BLUEPRINT, built)
+        try:
+            client.upsert(BLUEPRINT, built)
+        except port.PortError as error:
+            problems.append(str(error))
         removed = client.remove_others(BLUEPRINT, {r.name for r in repos})
-        print(f"Synced {len(built)} repositories. Removed: {', '.join(removed) or 'none'}")
+        print(f"Sent {len(built)} repositories. Removed: {', '.join(removed) or 'none'}")
 
     if unknown := entities.unknown_names(estate, repos):
-        print(f"No such repository, fix {ESTATE.name}: {', '.join(unknown)}", file=sys.stderr)
-        return 1
-    return 0
+        problems.append(f"No such repository, fix {ESTATE.name}: {', '.join(unknown)}")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":
