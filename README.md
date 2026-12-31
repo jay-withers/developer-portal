@@ -18,7 +18,7 @@ Open **Repositories** in Port's catalogue. Open a repository to see its links an
 depends on. **Last synced** says how fresh an entry is.
 
 The **Repo standard** scorecard, on each repository's **Scorecards** tab, has one rule for each
-thing factory's `make standard-check` looks for. **To fix for the standard** says what is wrong
+thing factory's standard check looks for. **To fix for the standard** says what is wrong
 in words. Repositories the standard skips on purpose have no scorecard.
 
 To refresh sooner than the next morning, run **Actions → schedule-catalogue → Run workflow**.
