@@ -2,7 +2,8 @@
 
 The estate's developer portal, on [Port](https://app.port.io). One place to see every
 repository: what it is, which cloud it runs on, its live address and docs, what it depends
-on, how many pull requests are open, and whether a deploy is waiting or has failed.
+on, how many pull requests are open, whether a deploy is waiting or has failed, and whether
+it meets the [repo standard](https://github.com/jay-withers/factory/blob/main/docs/repo-standard.md).
 
 - `terraform/` defines what a repository looks like in Port, and the page that lists them.
 - `sync/` fills it in: a Python script that reads GitHub each morning and sends the result
@@ -16,6 +17,10 @@ everything it shows is still on GitHub.
 Open **Repositories** in Port's catalogue. Open a repository to see its links and what it
 depends on. **Last synced** says how fresh an entry is.
 
+The **Repo standard** scorecard, on each repository's **Scorecards** tab, has one rule for each
+thing factory's standard check looks for. **To fix for the standard** says what is wrong
+in words. Repositories the standard skips on purpose have no scorecard.
+
 To refresh sooner than the next morning, run **Actions → schedule-catalogue → Run workflow**.
 
 A failed sync opens a `sync-failed` issue here, which closes itself on the next success.
@@ -27,6 +32,7 @@ A failed sync opens a `sync-failed` issue here, which closes itself on the next 
 | A live address, or a dependency the sync can't find | `sync/estate.toml` |
 | Which cloud a repository is under | Its topics, in [github-repos](https://github.com/jay-withers/github-repos) |
 | The table's columns | `table_columns` in `terraform/locals.tf` |
+| A rule on the scorecard | `terraform/standard-rules.json`, to match factory's standard check |
 | The fields | `terraform/main.tf` and `sync/src/catalogue/entities.py` together |
 
 The sync finds pins of `workflows`, `appkit`, `dev-containers` and `renovate` for itself.

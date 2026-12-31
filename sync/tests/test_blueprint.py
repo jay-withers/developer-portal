@@ -25,7 +25,7 @@ def test_clouds_and_labels_are_the_blueprints() -> None:
 def test_every_property_is_filled_in(tmp_path: Path) -> None:
     repo = github.Repository("app", None, "https://github.com/o/app", "", [], None, 0, [], [])
     estate = entities.Estate(live={}, depends_on={})
-    (entity,) = entities.build("o", [repo], {"app": tmp_path}, estate, datetime.now(UTC))
+    (entity,) = entities.build("o", [repo], {"app": tmp_path}, estate, {}, datetime.now(UTC))
     blueprint = MAIN[: MAIN.index('resource "port_blueprint_relation"')]
     assert set(re.findall(r"^      (\w+) = \{", blueprint, re.M)) == set(entity["properties"])
     assert f'identifier  = "{__main__.BLUEPRINT}"' in blueprint

@@ -40,10 +40,21 @@ resource "port_blueprint" "repository" {
         title  = "Last pushed"
         format = "date-time"
       }
+      standard_failing = {
+        title       = "Failing rules"
+        description = "What the scorecard reads. \"To fix for the standard\" says more"
+      }
       last_synced = {
         title       = "Last synced"
         description = "When this entry was last checked against GitHub. More than a day or two old means the sync is failing"
         format      = "date-time"
+      }
+    }
+
+    boolean_props = {
+      standard_checked = {
+        title       = "Checked against the standard"
+        description = "No for a repository the standard skips on purpose"
       }
     }
 
@@ -54,6 +65,10 @@ resource "port_blueprint" "repository" {
     }
 
     array_props = {
+      standard_findings = {
+        title        = "To fix for the standard"
+        string_items = {}
+      }
       topics = {
         title        = "Topics"
         string_items = {}
@@ -83,6 +98,41 @@ resource "port_blueprint_relation" "depends_on" {
   description = "Repositories this one builds on or deploys to"
   target      = port_blueprint.repository.identifier
   many        = true
+}
+
+resource "port_scorecard" "standard" {
+  identifier = "repo_standard"
+  title      = "Repo standard"
+  blueprint  = port_blueprint.repository.identifier
+
+  # A skipped repository has no failing rules, so it would pass them all.
+  filter = {
+    combinator = "and"
+    conditions = [jsonencode({
+      property = "standard_checked"
+      operator = "="
+      value    = true
+    })]
+  }
+
+  levels = [
+    { title = "Below standard", color = "red" },
+    { title = "Meets standard", color = "green" },
+  ]
+
+  rules = [for id, title in local.standard_rules : {
+    identifier = id
+    title      = title
+    level      = "Meets standard"
+    query = {
+      combinator = "and"
+      conditions = [jsonencode({
+        property = "standard_failing"
+        operator = "doesNotContains"
+        value    = "[${id}]"
+      })]
+    }
+  }]
 }
 
 resource "port_page" "repositories" {

@@ -17,6 +17,14 @@ built yet, is in jay-withers/factory, under its plans.
   and keep personal details out of `sync/estate.toml`.
 - **The sync has no runtime dependencies**, so no third-party code runs beside Port's
   credentials. `schedule-catalogue` runs it with plain Python for the same reason.
+- **The scorecard's rules are `terraform/standard-rules.json`**, read by Terraform and the
+  sync. Each key is a rule name in factory's standard check script, up to any colon.
+  A finding under a name not listed would show as a pass, so the sync fails and names it.
+- **A failed standard check is not a pass.** The sync then marks every repository as not
+  checked, which takes away its scorecard, and fails after updating the rest.
+- **The sync runs that script from factory's `main`, beside Port's credentials.** They aren't
+  in its environment, but it could still reach them, so factory's `main` is trusted as much
+  as this repo's.
 - **`depends_on` is its own Terraform resource**: Port wants a relation's target to exist
   first, and this one points at its own blueprint. Declaring it inline too makes the two
   fight, and removing it deletes its values.
