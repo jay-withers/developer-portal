@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,21 @@ def test_the_catalogue_is_updated_even_when_the_standard_check_fails(
     assert main.main([]) == 1
     assert [name for name, _ in FakePort.calls] == ["signin", "upsert", "remove"]
     assert "the standard check broke" in capsys.readouterr().err
+
+
+def test_a_failed_standard_check_shows_as_needing_me_on_the_portal_alone(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fail(folder: Path) -> None:
+        raise standard.CheckFailed("the standard check broke")
+
+    portal = replace(REPO, name="developer-portal")
+    monkeypatch.setattr(github, "repositories", lambda owner: [REPO, portal])
+    monkeypatch.setattr(standard, "check", fail)
+    assert main.main(["--dry-run"]) == 1
+    app, own = (e["properties"] for e in json.loads(capsys.readouterr().out))
+    assert (app["needs_me"], app["standard_findings"]) == (False, [])
+    assert (own["needs_me"], own["standard_findings"]) == (True, [main.NOT_CHECKED])
 
 
 def test_a_rule_the_scorecard_does_not_have_fails_the_run_after_the_update(

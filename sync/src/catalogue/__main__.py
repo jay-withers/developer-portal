@@ -16,6 +16,8 @@ from catalogue import entities, github, port, standard
 
 BLUEPRINT = "estate_repository"
 ESTATE = Path(__file__).parents[2] / "estate.toml"
+PORTAL = "developer-portal"
+NOT_CHECKED = "No repository was checked against the standard: that check failed in the last sync"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
             checked = {}
             problems.append(str(error))
         built = entities.build(owner, repos, clones, estate, checked, datetime.now(UTC))
+        if problems:
+            for entity in built:
+                if entity["identifier"] == PORTAL:
+                    entity["properties"] |= {"needs_me": True, "standard_findings": [NOT_CHECKED]}
 
     if args.dry_run:
         print(json.dumps(built, indent=2))
