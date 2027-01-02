@@ -56,6 +56,10 @@ resource "port_blueprint" "repository" {
         title       = "Checked against the standard"
         description = "No for a repository the standard skips on purpose"
       }
+      needs_me = {
+        title       = "Needs me"
+        description = "Something is waiting or failing, a pull request is open, or there is something to fix for the standard. Always no for a parked repository"
+      }
     }
 
     number_props = {
@@ -135,6 +139,38 @@ resource "port_scorecard" "standard" {
   }]
 }
 
+resource "port_page" "needs_me" {
+  identifier  = "estate_needs_me"
+  title       = "Needs me"
+  description = "Repositories with something waiting, failing, open or to fix, as of this morning. Empty is good."
+  icon        = "Alert"
+  type        = "blueprint-entities"
+  blueprint   = port_blueprint.repository.identifier
+
+  widgets = [
+    jsonencode({
+      id        = "estateNeedsMeTable"
+      type      = "table-entities-explorer"
+      blueprint = port_blueprint.repository.identifier
+      dataset = {
+        combinator = "and"
+        rules      = [{ property = "needs_me", operator = "=", value = true }]
+      }
+      blueprintConfig = {
+        (port_blueprint.repository.identifier) = {
+          sortSettings = {
+            sortBy = [{ property = "$title", order = "asc" }]
+          }
+          propertiesSettings = {
+            order = local.needs_me_columns
+            shown = local.needs_me_columns
+          }
+        }
+      }
+    })
+  ]
+}
+
 resource "port_page" "repositories" {
   identifier  = "estate_repositories"
   title       = "Repositories"
@@ -142,6 +178,7 @@ resource "port_page" "repositories" {
   icon        = "Microservice"
   type        = "blueprint-entities"
   blueprint   = port_blueprint.repository.identifier
+  after       = port_page.needs_me.identifier
 
   widgets = [
     jsonencode({
