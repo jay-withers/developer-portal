@@ -14,6 +14,11 @@ everything it shows is still on GitHub.
 
 ## Using it
 
+Open **Needs me** first. It lists only the repositories with something waiting or failing, an
+open pull request, or something to fix for the standard. An empty page means nothing needs
+you. Parked repositories stay off it. It is as fresh as the last sync, so a pull request
+Renovate has since merged can still be counted.
+
 Open **Repositories** in Port's catalogue. Open a repository to see its links and what it
 depends on. **Last synced** says how fresh an entry is.
 
@@ -30,8 +35,9 @@ A failed sync opens a `sync-failed` issue here, which closes itself on the next 
 | To change | Edit |
 | --- | --- |
 | A live address, or a dependency the sync can't find | `sync/estate.toml` |
+| Which repositories are parked | `parked` in `sync/estate.toml` |
 | Which cloud a repository is under | Its topics, in [github-repos](https://github.com/jay-withers/github-repos) |
-| The table's columns | `table_columns` in `terraform/locals.tf` |
+| A table's columns | `table_columns` or `needs_me_columns` in `terraform/locals.tf` |
 | A rule on the scorecard | `terraform/standard-rules.json`, to match factory's standard check |
 | The fields | `terraform/main.tf` and `sync/src/catalogue/entities.py` together |
 
@@ -43,7 +49,7 @@ Merging a change under `terraform/` applies it. One that deletes or replaces any
 in a `terraform-pending` issue for **Actions → cd-terraform → Run workflow**.
 
 Saving a view for everyone in Port changes the page Terraform manages, and the next apply
-puts it back. Change `table_columns` instead.
+puts it back. Change its columns as above instead.
 
 ## First-time setup
 

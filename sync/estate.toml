@@ -2,6 +2,9 @@
 # renovate are found in each clone, so don't list those. github-repos manages
 # every repository, so it isn't listed either.
 
+# Kept off the "Needs me" page: what waits there is meant to wait.
+parked = ["market-agent", "terraform-root-aks"]
+
 [live]
 career = "https://career.jaywithers.uk"
 finances = "https://finances.jaywithers.uk"

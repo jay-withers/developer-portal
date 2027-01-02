@@ -24,4 +24,8 @@ locals {
     "$title", "description", "cloud", "waiting", "standard_findings", "open_prs", "live_url",
     "docs_url", "github_url", "release", "last_synced",
   ]
+
+  needs_me_columns = [
+    "$title", "waiting", "waiting_urls", "open_prs", "standard_findings", "github_url", "last_synced",
+  ]
 }

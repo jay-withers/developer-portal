@@ -3,7 +3,7 @@
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,7 @@ class Estate:
 
     live: dict[str, str]
     depends_on: dict[str, list[str]]
+    parked: list[str] = field(default_factory=list)
 
     @classmethod
     def read(cls, path: Path) -> "Estate":
@@ -80,6 +81,7 @@ def build(
     for repo in repos:
         clone = clones[repo.name]
         standard = checked.get(repo.name)
+        findings = standard.findings if standard else []
         needs = pins(owner, clone) | set(estate.depends_on.get(repo.name, []))
         entities.append(
             {
@@ -100,7 +102,9 @@ def build(
                     "waiting_urls": repo.waiting_urls,
                     "standard_checked": standard is not None,
                     "standard_failing": _bracketed(standard.failing) if standard else None,
-                    "standard_findings": standard.findings if standard else [],
+                    "standard_findings": findings,
+                    "needs_me": repo.name not in estate.parked
+                    and bool(repo.waiting or repo.open_prs or findings),
                 },
                 "relations": {"depends_on": sorted(needs & names - {repo.name})},
             }
@@ -109,5 +113,10 @@ def build(
 
 
 def unknown_names(estate: Estate, repos: Iterable[Repository]) -> list[str]:
-    used = {*estate.live, *estate.depends_on, *(n for ns in estate.depends_on.values() for n in ns)}
+    used = {
+        *estate.live,
+        *estate.parked,
+        *estate.depends_on,
+        *(n for ns in estate.depends_on.values() for n in ns),
+    }
     return sorted(used - {repo.name for repo in repos})

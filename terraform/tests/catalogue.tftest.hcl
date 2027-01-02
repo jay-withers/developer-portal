@@ -5,7 +5,7 @@ run "the_table_shows_only_real_properties" {
 
   assert {
     condition = alltrue([
-      for column in local.table_columns : contains(concat(
+      for column in concat(local.table_columns, local.needs_me_columns) : contains(concat(
         ["$title"],
         keys(port_blueprint.repository.properties.string_props),
         keys(port_blueprint.repository.properties.number_props),
@@ -13,7 +13,7 @@ run "the_table_shows_only_real_properties" {
         keys(port_blueprint.repository.properties.boolean_props),
       ), column)
     ])
-    error_message = "A column in table_columns isn't a property of the blueprint."
+    error_message = "A column of a table isn't a property of the blueprint."
   }
 }
 
@@ -53,5 +53,19 @@ run "a_repository_that_was_not_checked_gets_no_scorecard" {
   assert {
     condition     = jsondecode(port_scorecard.standard.filter.conditions[0]) == { property = "standard_checked", operator = "=", value = true }
     error_message = "Without the filter, a skipped repository would pass every rule."
+  }
+}
+
+run "the_needs_me_page_shows_only_what_needs_the_owner" {
+  command = plan
+
+  assert {
+    condition     = jsondecode(port_page.needs_me.widgets[0]).dataset.rules == [{ property = "needs_me", operator = "=", value = true }]
+    error_message = "Without the filter, the page would list every repository."
+  }
+
+  assert {
+    condition     = port_page.repositories.after == port_page.needs_me.identifier
+    error_message = "Needs me should come first in the sidebar."
   }
 }

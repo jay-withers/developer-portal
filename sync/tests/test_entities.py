@@ -122,6 +122,7 @@ def test_an_entity_carries_everything_the_blueprint_has(tmp_path: Path) -> None:
             "standard_checked": True,
             "standard_failing": "[files] [tf-lock]",
             "standard_findings": ["no lock"],
+            "needs_me": True,
         },
         "relations": {"depends_on": ["base", "dev-containers"]},
     }
@@ -139,12 +140,17 @@ def test_a_repository_never_depends_on_itself_or_one_that_is_gone(tmp_path: Path
 def test_names_in_the_hand_kept_file_that_no_longer_exist_are_reported() -> None:
     estate = entities.Estate(live={"gone": "https://x"}, depends_on={"app": ["old"], "past": []})
     assert entities.unknown_names(estate, [repo()]) == ["gone", "old", "past"]
+    parked = entities.Estate(live={}, depends_on={}, parked=["archived"])
+    assert entities.unknown_names(parked, [repo()]) == ["archived"]
 
 
 def test_the_hand_kept_file_is_read(tmp_path: Path) -> None:
-    write(tmp_path, "estate.toml", '[live]\napp = "https://x"\n[depends_on]\napp = ["base"]\n')
+    text = 'parked = ["old"]\n[live]\napp = "https://x"\n[depends_on]\napp = ["base"]\n'
+    write(tmp_path, "estate.toml", text)
     estate = entities.Estate.read(tmp_path / "estate.toml")
-    assert estate == entities.Estate(live={"app": "https://x"}, depends_on={"app": ["base"]})
+    assert estate == entities.Estate(
+        live={"app": "https://x"}, depends_on={"app": ["base"]}, parked=["old"]
+    )
 
 
 def test_a_repository_that_meets_the_standard_is_not_one_that_was_never_checked(
@@ -158,3 +164,27 @@ def test_a_repository_that_meets_the_standard_is_not_one_that_was_never_checked(
     assert good["properties"]["standard_checked"] is True
     assert skipped["properties"]["standard_checked"] is False
     assert good["properties"]["standard_failing"] == "none"
+
+
+@pytest.mark.parametrize(
+    ("over", "findings", "parked", "needs_me"),
+    [
+        ({}, [], [], False),
+        ({"waiting": ["deploy-pending"]}, [], [], True),
+        ({"open_prs": 1}, [], [], True),
+        ({}, ["no lock"], [], True),
+        ({"waiting": ["deploy-failed"], "open_prs": 7}, ["no lock"], ["app"], False),
+    ],
+)
+def test_what_needs_the_owner(
+    tmp_path: Path, over: dict[str, Any], findings: list[str], parked: list[str], needs_me: bool
+) -> None:
+    (entity,) = entities.build(
+        "o",
+        [repo(**{"open_prs": 0, **over})],
+        {"app": tmp_path},
+        entities.Estate(live={}, depends_on={}, parked=parked),
+        {"app": standard.Result(["files"] if findings else [], findings)},
+        NOW,
+    )
+    assert entity["properties"]["needs_me"] is needs_me

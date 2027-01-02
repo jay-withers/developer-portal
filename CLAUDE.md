@@ -21,7 +21,8 @@ built yet, is in jay-withers/factory, under its plans.
   sync. Each key is a rule name in factory's standard check script, up to any colon.
   A finding under a name not listed would show as a pass, so the sync fails and names it.
 - **A failed standard check is not a pass.** The sync then marks every repository as not
-  checked, which takes away its scorecard, and fails after updating the rest.
+  checked, which takes away its scorecard, and fails after updating the rest. It also puts
+  this repository on the "Needs me" page, which would otherwise look clear.
 - **The sync runs that script from factory's `main`, beside Port's credentials.** They aren't
   in its environment, but it could still reach them, so factory's `main` is trusted as much
   as this repo's.

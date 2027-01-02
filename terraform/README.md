@@ -27,6 +27,7 @@ No modules.
 | ---- | ---- |
 | [port_blueprint.repository](https://registry.terraform.io/providers/port-labs/port-labs/latest/docs/resources/blueprint) | resource |
 | [port_blueprint_relation.depends_on](https://registry.terraform.io/providers/port-labs/port-labs/latest/docs/resources/blueprint_relation) | resource |
+| [port_page.needs_me](https://registry.terraform.io/providers/port-labs/port-labs/latest/docs/resources/page) | resource |
 | [port_page.repositories](https://registry.terraform.io/providers/port-labs/port-labs/latest/docs/resources/page) | resource |
 | [port_scorecard.standard](https://registry.terraform.io/providers/port-labs/port-labs/latest/docs/resources/scorecard) | resource |
 
